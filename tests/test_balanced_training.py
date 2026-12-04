@@ -2,9 +2,11 @@ import csv
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import torch
 from PIL import Image
+from torchvision import transforms
 from glenda.dataset import BalancedTrainingSampler, DevelopmentDataset, inference_contract
 
 
@@ -72,6 +74,17 @@ class BalancedTrainingTests(unittest.TestCase):
             self.assertEqual(tuple(positive.shape), (3, 224, 224))
             self.assertTrue(torch.equal(positive, negative))
             self.assertTrue(train.shared_transform.transforms[2].expand)
+            historical = DevelopmentDataset(root, manifest, 0, True, 'augmented', inventory)
+            with patch.object(transforms.RandomRotation, 'get_params', return_value=10.0), \
+                 patch.object(transforms.RandomHorizontalFlip, 'forward', lambda _self, image: image), \
+                 patch.object(transforms.RandomGrayscale, 'forward', lambda _self, image: image), \
+                 patch.object(transforms.RandomApply, 'forward', lambda _self, image: image):
+                preserved, _, _ = train[0]
+                clipped, _, _ = historical[0]
+            def red_pixels(image):
+                return ((image[0] > 1.0) & (image[1] < -1.0) & (image[2] < -1.0)).sum().item()
+            self.assertGreater(red_pixels(preserved), 0)
+            self.assertEqual(red_pixels(clipped), 0)
             torch.manual_seed(1); val_a, _, _ = validation[0]
             torch.manual_seed(2); val_b, _, _ = validation[0]
             self.assertTrue(torch.equal(val_a, val_b))
