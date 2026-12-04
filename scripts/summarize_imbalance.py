@@ -74,6 +74,12 @@ def run(search, manifest, output):
     lines.extend(['', 'Average precision (AP) summarizes the precision–recall relationship across score cutoffs; it is not the fraction of positive frames detected at a fixed cutoff. '
                   'Brier score is the mean squared difference between each score and its 0/1 label, with lower values better under this measure. '
                   'Neither score proves that this research model is suitable for clinical use.'])
+    differences = [(new['fold'], new['best_ap'] - old['best_ap'])
+                   for old, new in zip(trials[0]['folds'], trials[1]['folds'])]
+    largest_fold, largest_difference = max(differences, key=lambda item: abs(item[1]))
+    lines.extend(['', f'In a post-hoc descriptive check, the largest absolute difference between the first two arms occurred in fold {largest_fold}: '
+                  f'{largest_difference:+.4f} AP (second arm minus first). This selection was made after viewing the results; '
+                  'it does not explain the cause or estimate performance on new patients.'])
     if modes != source_comparison:
         lines.extend(['', 'The positive-only augmentation can introduce class-correlated artifacts, and fixed-canvas rotation may crop annotated regions. '
                       'Development AP may therefore reflect shortcuts rather than the visual features of interest; the [rotation screen](rotation_cropping_analysis.md) '
