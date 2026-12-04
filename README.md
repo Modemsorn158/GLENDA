@@ -31,6 +31,7 @@ A later experiment trained models for longer and compared three ways of adjustin
 | Understand the longer training comparison | [The training experiment, explained](reports/training_explained.md) |
 | Explore a training-only approach to class imbalance | [Imbalance experiment and safeguards](docs/imbalance_experiment.md) |
 | See the completed imbalance comparison and its limits | [Development comparison](reports/imbalance_comparison.md), [fold 4 follow-up](reports/imbalance_fold4_diagnostic.md) |
+| Compare frame-uniform and video-balanced sampling | [GPU development comparison](reports/source_sampling_gpu_results.md) |
 | See how sampling covers the negative videos | [Sampling coverage analysis](reports/imbalance_sampling_analysis.md) |
 | Check whether rotation may crop an annotated area | [Rotation geometry screen](reports/rotation_cropping_analysis.md) |
 | See a synthetic check for sensitivity to corner borders | [Synthetic border probe](reports/synthetic_border_probe.md) |
