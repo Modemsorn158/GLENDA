@@ -10,6 +10,10 @@ The roughly 1:3 sampled positive-to-negative ratio is a training distribution, n
 
 The augmentation currently applies rotation, occasional grayscale and blur only to positive training draws. In particular, the rotation's filled corners can become a visual cue for the positive label; grayscale or blur may likewise reveal which class received the transform. This shortcut risk is in addition to possible cropping of annotated areas. The current comparison is exploratory; a future controlled ablation should consider applying matched transforms to both classes, while assessing whether each transform remains appropriate for both labels. Do not assume this automatically removes every shortcut.
 
+An additional opt-in `balance_mode: shared_augmentation` keeps the same training-only exact-negative deduplication and class sampler but applies the same distribution of rotation, grayscale and blur to both classes. It expands the canvas when rotating and then resizes it to 224 by 224 so the pre-rotation square is geometrically contained. This does not prove that small annotated details survive interpolation or resizing, that the transform is medically appropriate, or that artifacts no longer correlate with source or label. Black borders, the altered scale and blur may introduce other shortcuts. Validation and inference remain unchanged, and like the other balanced mode it requires the verified inventory and unweighted loss.
+
+`configs/shared_augmentation_comparison.json` defines a possible future three-arm development comparison: weighted baseline, historical positive-only augmentation, and shared expanded-canvas augmentation. The last two also differ in rotation geometry, so they do not isolate augmentation symmetry alone. The running two-arm study retains its original source snapshot and should finish unmodified; do not splice checkpoints or folds from different source fingerprints into a single search. No shared-mode result has been obtained yet, and the same data and independence caveats apply.
+
 To run the comparison, use the same verified inputs as other searches:
 
 ```powershell

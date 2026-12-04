@@ -47,7 +47,7 @@ def train(args):
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
     balance_mode = getattr(args, "balance_mode", "none")
     if balance_mode != "none" and (inventory is None or args.weighted):
-        raise ValueError("Augmented balancing requires verified inventory and unweighted loss")
+        raise ValueError("Balanced sampling requires verified inventory and unweighted loss")
     train_data = DevelopmentDataset(args.raw, args.manifest, args.fold, True, balance_mode, inventory)
     val_data = DevelopmentDataset(args.raw, args.manifest, args.fold, False)
     args.output.mkdir(parents=True)
@@ -59,8 +59,9 @@ def train(args):
                   sklearn_version=sklearn.__version__, python_version=platform.python_version(),
                   cuda_version=torch.version.cuda, manifest_sha256=hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
                   inference_contract=inference_contract(),
-                  transforms=("resize 224x224; training horizontal flip; ImageNet normalization" if balance_mode == "none" else
-                              "training positives: resize, horizontal flip, rotation +/-10 degrees, grayscale p=0.1, blur p=0.1; negatives: historical training transform; validation: deterministic"),
+                  transforms=({"none": "resize 224x224; training horizontal flip; ImageNet normalization",
+                               "augmented": "training positives: resize, horizontal flip, rotation +/-10 degrees, grayscale p=0.1, blur p=0.1; negatives: historical training transform; validation: deterministic",
+                               "shared_augmentation": "training both classes: resize, horizontal flip, expanded rotation +/-10 degrees, resize, grayscale p=0.1, blur p=0.1; validation: deterministic"}[balance_mode]),
                   balance_mode=balance_mode, training_rows_before_dedup=train_data.original_training_count,
                   training_rows_after_dedup=len(train_data))
     (args.output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
@@ -71,7 +72,7 @@ def train(args):
         config.update(pretrained_weights_url=url, pretrained_weights_sha256=hashlib.sha256(weight_file.read_bytes()).hexdigest())
         (args.output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     generator = torch.Generator().manual_seed(args.seed)
-    sampler = BalancedTrainingSampler(train_data.rows, args.seed) if balance_mode == "augmented" else None
+    sampler = BalancedTrainingSampler(train_data.rows, args.seed) if balance_mode != "none" else None
     if sampler is not None:
         config.update(positive_draws_per_epoch=sampler.positive_draws, negative_draws_per_epoch=sampler.negative_draws)
         (args.output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
@@ -128,7 +129,7 @@ def main():
     p.add_argument("--epochs", type=int, default=10); p.add_argument("--patience", type=int, default=3)
     p.add_argument("--batch-size", type=int, default=16); p.add_argument("--lr", type=float, default=0.0003)
     p.add_argument("--weight-decay", type=float, default=0.0001); p.add_argument("--weighted", action="store_true")
-    p.add_argument("--balance-mode", choices=["none", "augmented"], default="none")
+    p.add_argument("--balance-mode", choices=["none", "augmented", "shared_augmentation"], default="none")
     p.add_argument("--random-init", action="store_true", help="Untrained backbone for smoke tests only")
     p.add_argument("--weights-cache", type=Path)
     p.add_argument("--inventory", type=Path)

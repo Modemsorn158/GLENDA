@@ -3,6 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import torch
+from PIL import Image
 from glenda.dataset import BalancedTrainingSampler, DevelopmentDataset, inference_contract
 
 
@@ -46,3 +48,31 @@ class BalancedTrainingTests(unittest.TestCase):
         self.assertTrue(set(range(4)).issubset(first))
         negatives = [i for i in first if i >= 4]
         self.assertEqual(len(negatives), len(set(negatives)))
+
+    def test_shared_augmentation_is_applied_to_both_classes_only_in_training(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); manifest = root / 'manifest.csv'; inventory = root / 'inventory.csv'
+            rows = []
+            for name, label, fold in [('positive.png', '1', '1'), ('negative.png', '0', '1'),
+                                      ('val-positive.png', '1', '0'), ('val-negative.png', '0', '0')]:
+                image = Image.new('RGB', (40, 30), (135, 60, 200))
+                image.putpixel((0, 0), (255, 0, 0)); image.save(root / name)
+                rows.append({'path': name, 'label': label, 'group': name,
+                             'partition': 'development', 'cv_fold': fold})
+            with manifest.open('w', newline='', encoding='utf-8') as handle:
+                writer = csv.DictWriter(handle, fieldnames=rows[0]); writer.writeheader(); writer.writerows(rows)
+            with inventory.open('w', newline='', encoding='utf-8') as handle:
+                writer = csv.DictWriter(handle, fieldnames=['path', 'label', 'sha256']); writer.writeheader()
+                for i, row in enumerate(rows):
+                    writer.writerow({'path': row['path'], 'label': row['label'], 'sha256': str(i) * 64})
+            train = DevelopmentDataset(root, manifest, 0, True, 'shared_augmentation', inventory)
+            validation = DevelopmentDataset(root, manifest, 0, False)
+            torch.manual_seed(123); positive, _, _ = train[0]
+            torch.manual_seed(123); negative, _, _ = train[1]
+            self.assertEqual(tuple(positive.shape), (3, 224, 224))
+            self.assertTrue(torch.equal(positive, negative))
+            torch.manual_seed(1); val_a, _, _ = validation[0]
+            torch.manual_seed(2); val_b, _, _ = validation[0]
+            self.assertTrue(torch.equal(val_a, val_b))
+            with self.assertRaisesRegex(ValueError, 'only allowed'):
+                DevelopmentDataset(root, manifest, 0, False, 'shared_augmentation', inventory)

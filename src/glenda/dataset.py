@@ -43,19 +43,30 @@ class DevelopmentDataset(Dataset):
             raise ValueError("Fold must be between 0 and 4")
         self.root = root.resolve()
         self.transform = preprocessing(training)
-        if balance_mode not in {"none", "augmented"}:
+        if balance_mode not in {"none", "augmented", "shared_augmentation"}:
             raise ValueError("Unknown balance mode")
         if balance_mode != "none" and not training:
             raise ValueError("Balancing is only allowed on training data")
         self.positive_transform = None
-        if balance_mode == "augmented":
+        self.shared_transform = None
+        if balance_mode in {"augmented", "shared_augmentation"}:
             if inventory is None:
                 raise ValueError("Augmented balancing requires the verified inventory")
-            self.positive_transform = transforms.Compose([
-                transforms.Resize((224, 224)), transforms.RandomHorizontalFlip(),
-                transforms.RandomRotation(10), transforms.RandomGrayscale(p=0.1),
-                transforms.RandomApply([transforms.GaussianBlur(3, sigma=(0.1, 0.6))], p=0.1),
-                transforms.ToTensor(), transforms.Normalize(MEAN, STD)])
+            if balance_mode == "augmented":
+                self.positive_transform = transforms.Compose([
+                    transforms.Resize((224, 224)), transforms.RandomHorizontalFlip(),
+                    transforms.RandomRotation(10), transforms.RandomGrayscale(p=0.1),
+                    transforms.RandomApply([transforms.GaussianBlur(3, sigma=(0.1, 0.6))], p=0.1),
+                    transforms.ToTensor(), transforms.Normalize(MEAN, STD)])
+            else:
+                # Expanded rotation retains the full input canvas geometrically;
+                # the final resize and interpolation can still alter small detail.
+                self.shared_transform = transforms.Compose([
+                    transforms.Resize((224, 224)), transforms.RandomHorizontalFlip(),
+                    transforms.RandomRotation(10, expand=True), transforms.Resize((224, 224)),
+                    transforms.RandomGrayscale(p=0.1),
+                    transforms.RandomApply([transforms.GaussianBlur(3, sigma=(0.1, 0.6))], p=0.1),
+                    transforms.ToTensor(), transforms.Normalize(MEAN, STD)])
         with manifest.open(encoding="utf-8", newline="") as f:
             rows = list(csv.DictReader(f))
         seen_paths, group_assignments = set(), {}
@@ -77,7 +88,7 @@ class DevelopmentDataset(Dataset):
         self.rows = [r for r in rows if r["partition"] == "development" and
                      (fold is None or ((int(r["cv_fold"]) != fold) if training else (int(r["cv_fold"]) == fold)))]
         self.original_training_count = len(self.rows)
-        if balance_mode == "augmented":
+        if balance_mode in {"augmented", "shared_augmentation"}:
             with inventory.open(encoding="utf-8", newline="") as handle:
                 inventory_rows = list(csv.DictReader(handle))
             indexed = {r["path"]: r for r in inventory_rows}
@@ -107,7 +118,7 @@ class DevelopmentDataset(Dataset):
         if self.root not in path.parents:
             raise ValueError("Image path escapes dataset root")
         with Image.open(path) as image:
-            transform = self.positive_transform if row["label"] == "1" and self.positive_transform else self.transform
+            transform = self.shared_transform or (self.positive_transform if row["label"] == "1" and self.positive_transform else self.transform)
             value = transform(image.convert("RGB"))
         return value, int(row["label"]), row["path"]
 
