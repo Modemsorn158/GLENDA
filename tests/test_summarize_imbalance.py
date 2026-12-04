@@ -24,7 +24,7 @@ class ImbalanceReportTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); search = root / 'search'; search.mkdir()
-            with patch.object(module, 'summarize', side_effect=verified):
+            with patch.object(module, 'summarize', side_effect=verified), patch.object(module, 'execution_info', return_value={'device': 'cpu'}):
                 module.run(search, root / 'manifest', root / 'summary.md')
             result = (root / 'summary.md').read_text(encoding='utf-8')
             self.assertIn('Weighted baseline', result)
@@ -44,7 +44,7 @@ class ImbalanceReportTests(unittest.TestCase):
             intermediate.with_suffix('.json').write_text(json.dumps(result), encoding='utf-8')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); search = root / 'search'; search.mkdir()
-            with patch.object(module, 'summarize', side_effect=verified):
+            with patch.object(module, 'summarize', side_effect=verified), patch.object(module, 'execution_info', return_value={'device': 'cpu'}):
                 module.run(search, root / 'manifest', root / 'summary.md')
             report = (root / 'summary.md').read_text(encoding='utf-8')
             self.assertIn('Shared expanded-canvas augmentation', report)
@@ -61,12 +61,24 @@ class ImbalanceReportTests(unittest.TestCase):
             intermediate.with_suffix('.json').write_text(json.dumps(result), encoding='utf-8')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); search = root / 'search'; search.mkdir()
-            with patch.object(module, 'summarize', side_effect=verified):
+            with patch.object(module, 'summarize', side_effect=verified), patch.object(module, 'execution_info', return_value={'device': 'cpu'}):
                 module.run(search, root / 'manifest', root / 'summary.md')
             report = (root / 'summary.md').read_text(encoding='utf-8')
             self.assertIn('Shared source-balanced sampling', report)
             self.assertIn('source-balanced minus frame-uniform', report)
             self.assertIn('not necessarily independent patients', report)
+
+    def test_execution_check_detects_mixed_devices(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            record = {'trials': [{'folds': [{'fold': 0}, {'fold': 1}]}]}
+            for fold, device in [(0, 'cpu'), (1, 'cuda')]:
+                folder = root / 'trial_000' / f'fold_{fold}'; folder.mkdir(parents=True)
+                (folder / 'config.json').write_text(json.dumps({'device': device, 'torch_version': '1',
+                    'torchvision_version': '1', 'sklearn_version': '1', 'python_version': '1',
+                    'pretrained_weights_sha256': 'same'}), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'environments'):
+                module.execution_info(root, record)
 
 
 if __name__ == '__main__':

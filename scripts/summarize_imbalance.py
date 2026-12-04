@@ -8,6 +8,28 @@ from statistics import mean
 from glenda.summarize_development import summarize
 
 
+def execution_info(search, record):
+    """Check environments and preserve aggregate training counts, without image paths."""
+    common = None
+    keys = ('device', 'torch_version', 'torchvision_version', 'sklearn_version', 'python_version', 'pretrained_weights_sha256')
+    for trial_index, trial in enumerate(record['trials']):
+        for fold in trial['folds']:
+            config_file = search / f'trial_{trial_index:03d}' / f"fold_{fold['fold']}" / 'config.json'
+            config = json.loads(config_file.read_text(encoding='utf-8'))
+            execution = {key: config.get(key) for key in keys}
+            if any(value is None for value in execution.values()):
+                raise ValueError('Fold lacks execution or pretrained-weight provenance')
+            if common is None:
+                common = execution
+            elif execution != common:
+                raise ValueError('Fold execution environments or pretrained weights differ; investigate before comparing')
+            for key in ('training_rows_before_dedup', 'training_rows_after_dedup',
+                        'positive_draws_per_epoch', 'negative_draws_per_epoch'):
+                if key in config:
+                    fold[key] = config[key]
+    return common
+
+
 def run(search, manifest, output):
     # The generic summarizer checks all five folds, exact validation coverage,
     # recorded AP against predictions, and artifact fingerprints before writing.
@@ -24,6 +46,7 @@ def run(search, manifest, output):
     common = [{k: v for k, v in t['configuration'].items() if k not in {'balance_mode', 'weighted'}} for t in trials]
     if any(config != common[0] for config in common[1:]):
         raise ValueError('Compared configurations differ in unexpected settings')
+    record['execution'] = execution_info(search, record)
     lines = ['# Development-only imbalance comparison', '',
              'These are adaptively selected results on reused development folds, not independent or clinical performance estimates. '
              'The original holdout was not reevaluated. Unknown patient links and correlated frames remain limitations.', '',
@@ -47,7 +70,7 @@ def run(search, manifest, output):
     lines.extend(['', comparison + ' The same folds selected the best epochs, so these results are optimistic and do not establish generalization. '
                   'No independent test or clinical improvement is implied.', '',
                   'Mean Brier is an unweighted mean of fold scores, combines multiple properties and is not a standalone measure of calibration. '
-                  'The accompanying JSON includes configurations, fold histories and aggregate fingerprints; raw predictions and checkpoints stay local.'])
+                  'The accompanying JSON includes configurations, aggregate training counts, execution details and artifact fingerprints; raw predictions and checkpoints stay local.'])
     if len(trials) == 3:
         shared_difference = trials[2]['mean_ap'] - trials[1]['mean_ap']
         lines.extend(['', f'The descriptive difference in mean fold AP (shared minus positive-only augmentation) is {shared_difference:+.4f}. '
