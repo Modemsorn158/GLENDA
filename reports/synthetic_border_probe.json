@@ -1,0 +1,35 @@
+{
+  "imbalance_cpu_pilot": {
+    "checkpoint_sha256": "1df57bbb5f7b4bd9e8fd8209534c674bd816ec5be43ec58cf405cba12f96800d",
+    "count": 32,
+    "seed": 42,
+    "mean_plain_score": 0.478960370644927,
+    "mean_bordered_score": 0.5524848559871316,
+    "mean_paired_difference": 0.07352448534220457,
+    "median_paired_difference": 0.09772913157939911,
+    "pairs_with_higher_bordered_score": 28,
+    "note": "Synthetic uniform colors, not medical images or evidence of a clinical shortcut."
+  },
+  "shared_augmentation_cpu_pilot": {
+    "checkpoint_sha256": "363ce95c5962340e4db1fbd166cb6791c2bfc056eec62110a677eeda455adeab",
+    "count": 32,
+    "seed": 42,
+    "mean_plain_score": 0.549289520829916,
+    "mean_bordered_score": 0.5606316216289997,
+    "mean_paired_difference": 0.01134210079908371,
+    "median_paired_difference": 0.0022867023944854736,
+    "pairs_with_higher_bordered_score": 20,
+    "note": "Synthetic uniform colors, not medical images or evidence of a clinical shortcut."
+  },
+  "source_balanced_cpu_pilot": {
+    "checkpoint_sha256": "466aae8e5f3b35d0daf9a95e1847fc19028923c01a548360294a32ce8d94cb3d",
+    "count": 32,
+    "seed": 42,
+    "mean_plain_score": 0.5567267928272486,
+    "mean_bordered_score": 0.5575809795409441,
+    "mean_paired_difference": 0.0008541867136955261,
+    "median_paired_difference": -0.005933851003646851,
+    "pairs_with_higher_bordered_score": 13,
+    "note": "Synthetic uniform colors, not medical images or evidence of a clinical shortcut."
+  }
+}
