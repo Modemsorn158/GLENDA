@@ -35,6 +35,7 @@ class RotationScreenTests(unittest.TestCase):
             self.assertEqual(measured['development_annotation_boxes'], 2)
             self.assertTrue(all(row['affected_images'] == 1 for row in measured['rotations']))
             self.assertTrue(all(row['polygon_affected_images'] == 1 for row in measured['rotations']))
+            self.assertEqual(measured['uniform_rotation_grid']['mean_polygon_affected_image_fraction'], 0.5)
 
 
 if __name__ == '__main__':

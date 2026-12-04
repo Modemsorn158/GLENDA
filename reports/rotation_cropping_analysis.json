@@ -32,5 +32,31 @@
       "polygon_affected_images": 38,
       "polygon_affected_annotations": 43
     }
-  ]
+  ],
+  "uniform_rotation_grid": {
+    "angles_degrees": [
+      -9.5,
+      -8.5,
+      -7.5,
+      -6.5,
+      -5.5,
+      -4.5,
+      -3.5,
+      -2.5,
+      -1.5,
+      -0.5,
+      0.5,
+      1.5,
+      2.5,
+      3.5,
+      4.5,
+      5.5,
+      6.5,
+      7.5,
+      8.5,
+      9.5
+    ],
+    "mean_polygon_affected_image_fraction": 0.09865771812080537,
+    "mean_box_affected_image_fraction": 0.1256711409395973
+  }
 }
