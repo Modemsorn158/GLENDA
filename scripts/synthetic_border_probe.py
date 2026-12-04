@@ -15,6 +15,8 @@ from glenda.models import build_model
 def probe(checkpoint, output, count, seed):
     if count < 1:
         raise ValueError('Count must be positive')
+    if output.exists():
+        raise FileExistsError('Refusing to overwrite an existing output or checkpoint')
     saved = torch.load(checkpoint, map_location='cpu', weights_only=True)
     config = saved['config']
     if config.get('inference_contract') != inference_contract():
@@ -46,7 +48,8 @@ def probe(checkpoint, output, count, seed):
               'median_paired_difference': float(np.median(delta)),
               'pairs_with_higher_bordered_score': int((delta > 0).sum()),
               'note': 'Synthetic uniform colors, not medical images or evidence of a clinical shortcut.'}
-    output.write_text(json.dumps(result, indent=2), encoding='utf-8')
+    with output.open('x', encoding='utf-8') as handle:
+        json.dump(result, handle, indent=2)
     print(json.dumps(result, indent=2))
 
 

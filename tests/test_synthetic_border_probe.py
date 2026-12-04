@@ -29,10 +29,12 @@ class BorderProbeTests(unittest.TestCase):
             self.assertEqual(result['count'], 4)
             self.assertEqual(result['pairs_with_higher_bordered_score'], 0)
             self.assertLess(result['mean_paired_difference'], 0)
+            with self.assertRaises(FileExistsError):
+                module.probe(checkpoint, checkpoint, 4, 42)
             config['inference_contract']['color'] = 'BGR'
             torch.save({'config': config, 'state_dict': {}}, checkpoint)
             with self.assertRaisesRegex(ValueError, 'inference contract'):
-                module.probe(checkpoint, output, 4, 42)
+                module.probe(checkpoint, root / 'other.json', 4, 42)
 
 
 if __name__ == '__main__':
