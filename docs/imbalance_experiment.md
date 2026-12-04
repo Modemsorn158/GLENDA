@@ -14,4 +14,6 @@ python -m glenda.cross_validate ..\read_only\raw outputs\splits\v2\manifest.csv 
 
 Hash values must come from a separately trusted audit record, not merely be copied from potentially changed files. Outputs are private local artifacts and should not contain exported images. No claim of improvement is justified until a comparison has actually completed.
 
+Once all ten runs have completed, `python scripts/summarize_imbalance.py outputs/search/imbalance_comparison outputs/splits/v2/manifest.csv reports/imbalance_comparison.md` checks development-fold coverage and recorded AP against the saved predictions, and records artifact hashes in aggregate Markdown and JSON. It refuses incomplete runs. The comparison is exploratory and the result cannot isolate individual components of the combined intervention.
+
 The [follow-up plan](imbalance_ablation_plan.md) describes possible controlled ablations and the constraints needed before an independent evaluation.
