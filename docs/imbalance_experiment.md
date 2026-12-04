@@ -13,3 +13,5 @@ python -m glenda.cross_validate ..\read_only\raw outputs\splits\v2\manifest.csv 
 ```
 
 Hash values must come from a separately trusted audit record, not merely be copied from potentially changed files. Outputs are private local artifacts and should not contain exported images. No claim of improvement is justified until a comparison has actually completed.
+
+The [follow-up plan](imbalance_ablation_plan.md) describes possible controlled ablations and the constraints needed before an independent evaluation.
