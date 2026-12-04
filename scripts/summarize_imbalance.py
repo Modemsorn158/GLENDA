@@ -71,6 +71,9 @@ def run(search, manifest, output):
                   'No independent test or clinical improvement is implied.', '',
                   'Mean Brier is an unweighted mean of fold scores, combines multiple properties and is not a standalone measure of calibration. '
                   'The accompanying JSON includes configurations, aggregate training counts, execution details and artifact fingerprints; raw predictions and checkpoints stay local.'])
+    lines.extend(['', 'Average precision (AP) summarizes the precision–recall relationship across score cutoffs; it is not the fraction of positive frames detected at a fixed cutoff. '
+                  'Brier score is the mean squared difference between each score and its 0/1 label, with lower values better under this measure. '
+                  'Neither score proves that this research model is suitable for clinical use.'])
     if len(trials) == 3:
         shared_difference = trials[2]['mean_ap'] - trials[1]['mean_ap']
         lines.extend(['', f'The descriptive difference in mean fold AP (shared minus positive-only augmentation) is {shared_difference:+.4f}. '
