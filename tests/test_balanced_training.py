@@ -108,5 +108,10 @@ class BalancedTrainingTests(unittest.TestCase):
         self.assertEqual(len(negatives), 18)
         self.assertEqual(len(set(negatives)), len(negatives))
         self.assertEqual(counts, {'a': 8, 'b': 8, 'c': 2})
+        next_epoch = list(sampler)
+        self.assertNotEqual(indices, next_epoch)
+        next_negatives = [i for i in next_epoch if rows[i]['label'] == '0']
+        self.assertEqual(len(next_negatives), len(set(next_negatives)))
+        self.assertEqual(Counter(rows[i]['video_id'] for i in next_negatives), counts)
         with self.assertRaisesRegex(ValueError, 'video IDs'):
             SourceBalancedTrainingSampler([{'label': '1'}, {'label': '0'}], 17)
