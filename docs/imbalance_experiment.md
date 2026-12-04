@@ -8,6 +8,8 @@ Use of an audited, hash-verified inventory and candidate-pair file is mandatory.
 
 The roughly 1:3 sampled positive-to-negative ratio is a training distribution, not an estimate of clinical prevalence. Resampling can shift the scale of scores, so even an improved development AP would not establish that a score is a reliable probability or that an old threshold transfers. Any calibration or threshold development needs its own properly separated data and a prespecified evaluation plan.
 
+The augmentation currently applies rotation, occasional grayscale and blur only to positive training draws. In particular, the rotation's filled corners can become a visual cue for the positive label; grayscale or blur may likewise reveal which class received the transform. This shortcut risk is in addition to possible cropping of annotated areas. The current comparison is exploratory; a future controlled ablation should consider applying matched transforms to both classes, while assessing whether each transform remains appropriate for both labels. Do not assume this automatically removes every shortcut.
+
 To run the comparison, use the same verified inputs as other searches:
 
 ```powershell
