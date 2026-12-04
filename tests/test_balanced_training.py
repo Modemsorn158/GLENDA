@@ -1,0 +1,48 @@
+import csv
+import tempfile
+import unittest
+from pathlib import Path
+
+from glenda.dataset import BalancedTrainingSampler, DevelopmentDataset, inference_contract
+
+
+class BalancedTrainingTests(unittest.TestCase):
+    def test_dedup_is_training_only_and_uses_exact_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest, inventory = root / 'manifest.csv', root / 'inventory.csv'
+            rows = [
+                dict(path='p1', label='1', group='p1', partition='development', cv_fold='1'),
+                dict(path='p2', label='1', group='p2', partition='development', cv_fold='1'),
+                dict(path='n1', label='0', group='n', partition='development', cv_fold='1'),
+                dict(path='n2', label='0', group='n', partition='development', cv_fold='1'),
+                dict(path='vn', label='0', group='vn', partition='development', cv_fold='0'),
+                dict(path='vp', label='1', group='vp', partition='development', cv_fold='0'),
+                dict(path='test', label='0', group='test', partition='test', cv_fold=''),
+            ]
+            with manifest.open('w', newline='', encoding='utf-8') as f:
+                w = csv.DictWriter(f, fieldnames=rows[0]); w.writeheader(); w.writerows(rows)
+            with inventory.open('w', newline='', encoding='utf-8') as f:
+                w = csv.DictWriter(f, fieldnames=['path', 'label', 'sha256']); w.writeheader()
+                for i, row in enumerate(rows):
+                    w.writerow({'path': row['path'], 'label': row['label'], 'sha256': ('a' if row['path'] in ('n1','n2') else str(i)) * 64})
+            train = DevelopmentDataset(root, manifest, 0, True, 'augmented', inventory)
+            validation = DevelopmentDataset(root, manifest, 0, False)
+            self.assertEqual([r['path'] for r in train.rows], ['p1', 'p2', 'n1'])
+            self.assertEqual([r['path'] for r in validation.rows], ['vn', 'vp'])
+            self.assertEqual(train.original_training_count, 4)
+            with self.assertRaisesRegex(ValueError, 'only allowed'):
+                DevelopmentDataset(root, manifest, 0, False, 'augmented', inventory)
+            self.assertEqual(inference_contract()['color'], 'RGB')
+
+    def test_sampler_counts_coverage_and_seeded_epochs(self):
+        rows = [{'label': '1'} for _ in range(4)] + [{'label': '0'} for _ in range(60)]
+        a, b = BalancedTrainingSampler(rows, 42), BalancedTrainingSampler(rows, 42)
+        first, second = list(a), list(a)
+        self.assertEqual(first, list(b)); self.assertEqual(second, list(b))
+        self.assertNotEqual(first, second)
+        self.assertEqual(sum(i < 4 for i in first), 12)
+        self.assertEqual(len(first), 48)
+        self.assertTrue(set(range(4)).issubset(first))
+        negatives = [i for i in first if i >= 4]
+        self.assertEqual(len(negatives), len(set(negatives)))

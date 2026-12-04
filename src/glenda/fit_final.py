@@ -17,7 +17,7 @@ import sklearn
 from torch import nn
 from torch.utils.data import DataLoader
 
-from glenda.dataset import DevelopmentDataset, inference_contract
+from glenda.dataset import BalancedTrainingSampler, DevelopmentDataset, inference_contract
 from glenda.models import build_model, pretrained_url, set_training_mode
 from glenda.select_threshold import choose_threshold
 
@@ -83,6 +83,11 @@ def fit(raw: Path, manifest: Path, trial: Path, threshold_file: Path, output: Pa
         raise ValueError("Threshold does not match the prespecified selection rule")
     keys = ["architecture", "fine_tuning", "lr", "weight_decay", "batch_size", "seed", "weighted", "random_init", "cpu"]
     base = {key: fold_configs[0][key] for key in keys}
+    base["balance_mode"] = fold_configs[0].get("balance_mode", "none")
+    if any(config.get("balance_mode", "none") != base["balance_mode"] for config in fold_configs):
+        raise ValueError("Fold balancing configurations differ")
+    if base["balance_mode"] not in {"none", "augmented"} or (base["balance_mode"] == "augmented" and (base["weighted"] or inventory is None)):
+        raise ValueError("Invalid balance mode or incompatible loss/inventory")
     if any(any(config[key] != base[key] for key in keys) for config in fold_configs):
         raise ValueError("Fold training configurations differ")
     if any(fold_configs[0].get(key) != value for key, value in selection["trial_configuration"].items()):
@@ -95,7 +100,7 @@ def fit(raw: Path, manifest: Path, trial: Path, threshold_file: Path, output: Pa
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(base["seed"])
     device = torch.device("cuda" if torch.cuda.is_available() and not fold_configs[0]["cpu"] else "cpu")
-    data = DevelopmentDataset(raw, manifest, None, True)
+    data = DevelopmentDataset(raw, manifest, None, True, base["balance_mode"], inventory)
     output.mkdir(parents=True)
     cache = trial.parent / ".torch-cache"
     os.environ["TORCH_HOME"] = str(cache.resolve())
@@ -118,7 +123,12 @@ def fit(raw: Path, manifest: Path, trial: Path, threshold_file: Path, output: Pa
                 "cuda_version": torch.version.cuda, "cv_training_source_sha256": search.get("training_source_sha256")}
     (output / "config.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     generator = torch.Generator().manual_seed(base["seed"])
-    loader = DataLoader(data, batch_size=base["batch_size"], shuffle=True, generator=generator, num_workers=0)
+    sampler = BalancedTrainingSampler(data.rows, base["seed"]) if base["balance_mode"] == "augmented" else None
+    metadata.update(training_rows_before_dedup=data.original_training_count, training_rows_after_dedup=len(data))
+    if sampler is not None:
+        metadata.update(positive_draws_per_epoch=sampler.positive_draws, negative_draws_per_epoch=sampler.negative_draws)
+    (output / "config.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    loader = DataLoader(data, batch_size=base["batch_size"], shuffle=sampler is None, sampler=sampler, generator=generator, num_workers=0)
     positives = sum(int(row["label"]) for row in data.rows)
     weight = torch.tensor([(len(data) - positives) / positives], device=device) if base["weighted"] else None
     criterion = nn.BCEWithLogitsLoss(pos_weight=weight)
@@ -132,7 +142,7 @@ def fit(raw: Path, manifest: Path, trial: Path, threshold_file: Path, output: Pa
                 optimizer.zero_grad(set_to_none=True)
                 loss = criterion(model(images).flatten(), labels)
                 loss.backward(); optimizer.step(); total += loss.item() * len(labels)
-            writer.writerow({"epoch": epoch, "training_loss": total / len(data)}); f.flush()
+            writer.writerow({"epoch": epoch, "training_loss": total / len(loader.sampler)}); f.flush()
             print(f"epoch={epoch}/{epoch_count}", flush=True)
     torch.save({"state_dict": model.state_dict(), "config": metadata}, output / "final.pt")
 

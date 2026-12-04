@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 
-OPTIONS = {"architecture", "fine_tuning", "epochs", "patience", "batch_size", "lr", "weight_decay", "seed", "weighted", "cpu", "random_init"}
+OPTIONS = {"architecture", "fine_tuning", "epochs", "patience", "batch_size", "lr", "weight_decay", "seed", "weighted", "cpu", "random_init", "balance_mode"}
 
 
 def run(raw: Path, manifest: Path, config_path: Path, output: Path, inventory: Path = None, inventory_sha256: str = None, candidates: Path = None, candidates_sha256: str = None, *, _synthetic_test_only=False) -> None:

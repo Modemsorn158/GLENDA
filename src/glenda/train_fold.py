@@ -18,7 +18,7 @@ from sklearn.metrics import average_precision_score
 from torch import nn
 from torch.utils.data import DataLoader
 
-from glenda.dataset import DevelopmentDataset, inference_contract
+from glenda.dataset import BalancedTrainingSampler, DevelopmentDataset, inference_contract
 from glenda.models import build_model, pretrained_url, set_training_mode
 
 
@@ -45,7 +45,10 @@ def train(args):
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
-    train_data = DevelopmentDataset(args.raw, args.manifest, args.fold, True)
+    balance_mode = getattr(args, "balance_mode", "none")
+    if balance_mode != "none" and (inventory is None or args.weighted):
+        raise ValueError("Augmented balancing requires verified inventory and unweighted loss")
+    train_data = DevelopmentDataset(args.raw, args.manifest, args.fold, True, balance_mode, inventory)
     val_data = DevelopmentDataset(args.raw, args.manifest, args.fold, False)
     args.output.mkdir(parents=True)
     os.environ["TORCH_HOME"] = str(cache)
@@ -56,7 +59,10 @@ def train(args):
                   sklearn_version=sklearn.__version__, python_version=platform.python_version(),
                   cuda_version=torch.version.cuda, manifest_sha256=hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
                   inference_contract=inference_contract(),
-                  transforms="resize 224x224; training horizontal flip; ImageNet normalization")
+                  transforms=("resize 224x224; training horizontal flip; ImageNet normalization" if balance_mode == "none" else
+                              "training positives: resize, horizontal flip, rotation +/-10 degrees, grayscale p=0.1, blur p=0.1; negatives: historical training transform; validation: deterministic"),
+                  balance_mode=balance_mode, training_rows_before_dedup=train_data.original_training_count,
+                  training_rows_after_dedup=len(train_data))
     (args.output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     model = build_model(args.architecture, args.fine_tuning, not args.random_init).to(device)
     if not args.random_init:
@@ -65,7 +71,11 @@ def train(args):
         config.update(pretrained_weights_url=url, pretrained_weights_sha256=hashlib.sha256(weight_file.read_bytes()).hexdigest())
         (args.output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     generator = torch.Generator().manual_seed(args.seed)
-    train_loader = DataLoader(train_data, batch_size=args.batch_size, shuffle=True, generator=generator, num_workers=0)
+    sampler = BalancedTrainingSampler(train_data.rows, args.seed) if balance_mode == "augmented" else None
+    if sampler is not None:
+        config.update(positive_draws_per_epoch=sampler.positive_draws, negative_draws_per_epoch=sampler.negative_draws)
+        (args.output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
+    train_loader = DataLoader(train_data, batch_size=args.batch_size, shuffle=sampler is None, sampler=sampler, generator=generator, num_workers=0)
     val_loader = DataLoader(val_data, batch_size=args.batch_size, shuffle=False, num_workers=0)
     positives = sum(int(r["label"]) for r in train_data.rows)
     negatives = len(train_data) - positives
@@ -92,7 +102,7 @@ def train(args):
                     labels.extend(y.tolist()); scores.extend(torch.sigmoid(model(x.to(device)).flatten()).cpu().tolist())
                     paths.extend(batch_paths)
             ap = float(average_precision_score(labels, scores))
-            writer.writerow(dict(epoch=epoch, training_loss=total_loss / len(train_data), validation_average_precision=ap)); f.flush()
+            writer.writerow(dict(epoch=epoch, training_loss=total_loss / len(train_loader.sampler), validation_average_precision=ap)); f.flush()
             print(f"epoch={epoch} validation_ap={ap:.6f}", flush=True)
             if ap > best:
                 best, stale = ap, 0
@@ -118,6 +128,7 @@ def main():
     p.add_argument("--epochs", type=int, default=10); p.add_argument("--patience", type=int, default=3)
     p.add_argument("--batch-size", type=int, default=16); p.add_argument("--lr", type=float, default=0.0003)
     p.add_argument("--weight-decay", type=float, default=0.0001); p.add_argument("--weighted", action="store_true")
+    p.add_argument("--balance-mode", choices=["none", "augmented"], default="none")
     p.add_argument("--random-init", action="store_true", help="Untrained backbone for smoke tests only")
     p.add_argument("--weights-cache", type=Path)
     p.add_argument("--inventory", type=Path)
