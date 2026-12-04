@@ -6,6 +6,8 @@ The opt-in `balance_mode: augmented` applies only to the training portion after 
 
 Use of an audited, hash-verified inventory and candidate-pair file is mandatory. Sampling and weighted loss are mutually exclusive to avoid accidentally compensating for imbalance twice. The predeclared comparison in `configs/imbalance_comparison.json` contrasts the historical weighted-loss approach with the combined intervention for three epochs per fold. This evaluates a package of changes: it cannot attribute any difference to deduplication, sampling, or a particular augmentation. It also changes the number of optimizer steps per epoch. Record training rows and sampled class counts alongside results, and compare development-fold AP and calibration diagnostics cautiously; these previously reused folds cannot provide an unbiased estimate of generalization. No new threshold or final model is implied. If evidence warrants further work, run separately controlled ablations and evaluate only on a fresh, independently collected cohort.
 
+The roughly 1:3 sampled positive-to-negative ratio is a training distribution, not an estimate of clinical prevalence. Resampling can shift the scale of scores, so even an improved development AP would not establish that a score is a reliable probability or that an old threshold transfers. Any calibration or threshold development needs its own properly separated data and a prespecified evaluation plan.
+
 To run the comparison, use the same verified inputs as other searches:
 
 ```powershell
