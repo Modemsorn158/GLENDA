@@ -2,12 +2,14 @@ import csv
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import torch
 from PIL import Image
 from torchvision import transforms
 from glenda.dataset import BalancedTrainingSampler, DevelopmentDataset, SourceBalancedTrainingSampler, inference_contract
+from glenda.train_fold import train
 
 
 class BalancedTrainingTests(unittest.TestCase):
@@ -115,3 +117,17 @@ class BalancedTrainingTests(unittest.TestCase):
         self.assertEqual(Counter(rows[i]['video_id'] for i in next_negatives), counts)
         with self.assertRaisesRegex(ValueError, 'video IDs'):
             SourceBalancedTrainingSampler([{'label': '1'}, {'label': '0'}], 17)
+
+    def test_balanced_modes_reject_simultaneous_weighted_loss_before_training(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); raw = root / 'raw'; raw.mkdir()
+            for mode in ('augmented', 'shared_augmentation', 'shared_source_balanced'):
+                args = SimpleNamespace(raw=raw, output=root / mode, weights_cache=root / 'cache',
+                                       inventory=root / 'inventory', inventory_sha256='x',
+                                       candidates=root / 'candidates', candidates_sha256='y',
+                                       random_init=True, seed=42, cpu=True, weighted=True,
+                                       balance_mode=mode, manifest=root / 'manifest', fold=0)
+                with patch('glenda.verify_data.verify'):
+                    with self.assertRaisesRegex(ValueError, 'unweighted loss'):
+                        train(args)
+                self.assertFalse(args.output.exists())
