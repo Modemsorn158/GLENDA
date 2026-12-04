@@ -71,6 +71,7 @@ class BalancedTrainingTests(unittest.TestCase):
             torch.manual_seed(123); negative, _, _ = train[1]
             self.assertEqual(tuple(positive.shape), (3, 224, 224))
             self.assertTrue(torch.equal(positive, negative))
+            self.assertTrue(train.shared_transform.transforms[2].expand)
             torch.manual_seed(1); val_a, _, _ = validation[0]
             torch.manual_seed(2); val_b, _, _ = validation[0]
             self.assertTrue(torch.equal(val_a, val_b))
