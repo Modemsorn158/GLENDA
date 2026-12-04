@@ -1,0 +1,28 @@
+{
+  "manifest_sha256": "5dd806f19796402b87087e4d625c2962cc69fd8ae24ff09e4f223936d5a6c7c2",
+  "coco_sha256": "fa205932792c82c68f777a3af912b57cb8c962ae3d1fcfb1e78ddcd73d64179b",
+  "development_positive_images": 298,
+  "development_annotation_boxes": 497,
+  "rotations": [
+    {
+      "angle_degrees": -10,
+      "affected_images": 53,
+      "affected_boxes": 57
+    },
+    {
+      "angle_degrees": -5,
+      "affected_images": 41,
+      "affected_boxes": 44
+    },
+    {
+      "angle_degrees": 5,
+      "affected_images": 36,
+      "affected_boxes": 39
+    },
+    {
+      "angle_degrees": 10,
+      "affected_images": 49,
+      "affected_boxes": 56
+    }
+  ]
+}

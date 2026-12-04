@@ -1,0 +1,54 @@
+"""Screen development annotation boxes for possible clipping from rotation."""
+import argparse
+import csv
+import hashlib
+import json
+import math
+from pathlib import Path
+
+
+def screen(manifest, coco, destination):
+    with manifest.open(encoding='utf-8', newline='') as handle:
+        rows = list(csv.DictReader(handle))
+    development_names = {Path(row['path']).name for row in rows
+                         if row['partition'] == 'development' and row['label'] == '1'}
+    if not development_names:
+        raise ValueError('No development positive frames')
+    data = json.loads(coco.read_text(encoding='utf-8'))
+    images = {item['id']: item for item in data['images'] if item['file_name'] in development_names}
+    if len(images) != len(development_names):
+        raise ValueError('Development images do not match annotation records')
+    annotations = [item for item in data['annotations'] if item['image_id'] in images]
+    if set(images) != {item['image_id'] for item in annotations}:
+        raise ValueError('A development image has no annotations')
+    results = []
+    for angle in (-10, -5, 5, 10):
+        radians = math.radians(angle)
+        c, s = math.cos(radians), math.sin(radians)
+        risky, risky_boxes = set(), 0
+        for item in annotations:
+            image = images[item['image_id']]
+            x, y, width, height = item['bbox']
+            points = [((xx / image['width']) - .5, (yy / image['height']) - .5)
+                      for xx in (x, x + width) for yy in (y, y + height)]
+            # Image y coordinates increase downwards; positive angles rotate visually counterclockwise.
+            rotated = [(c * px + s * py, -s * px + c * py) for px, py in points]
+            if any(abs(px) > .5 + 1e-12 or abs(py) > .5 + 1e-12 for px, py in rotated):
+                risky_boxes += 1
+                risky.add(item['image_id'])
+        results.append({'angle_degrees': angle, 'affected_images': len(risky),
+                        'affected_boxes': risky_boxes})
+    result = {'manifest_sha256': hashlib.sha256(manifest.read_bytes()).hexdigest(),
+              'coco_sha256': hashlib.sha256(coco.read_bytes()).hexdigest(),
+              'development_positive_images': len(images),
+              'development_annotation_boxes': len(annotations), 'rotations': results}
+    destination.write_text(json.dumps(result, indent=2), encoding='utf-8')
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('manifest', 'coco', 'destination'):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    screen(args.manifest, args.coco, args.destination)

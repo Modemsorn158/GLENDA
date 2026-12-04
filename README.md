@@ -31,6 +31,7 @@ A later experiment trained models for longer and compared three ways of adjustin
 | Understand the longer training comparison | [The training experiment, explained](reports/training_explained.md) |
 | Explore a training-only approach to class imbalance | [Imbalance experiment and safeguards](docs/imbalance_experiment.md) |
 | See how sampling covers the negative videos | [Sampling coverage analysis](reports/imbalance_sampling_analysis.md) |
+| Check whether rotation may crop an annotated area | [Rotation geometry screen](reports/rotation_cropping_analysis.md) |
 | Look up terms such as sensitivity, F1 and Brier score | [A plain-language guide to the metrics](reports/metrics_explained.md) |
 | See the detailed research methods and recorded results | [Research report](reports/research_report.md), [original test results](reports/test_results.md), and [extended development results](reports/deep_development_results.md) |
 | Install the code, run tests or understand the safeguards | [Technical guide](docs/technical-guide.md) |
