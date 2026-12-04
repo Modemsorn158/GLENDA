@@ -18,7 +18,7 @@ from sklearn.metrics import average_precision_score
 from torch import nn
 from torch.utils.data import DataLoader
 
-from glenda.dataset import BalancedTrainingSampler, DevelopmentDataset, inference_contract
+from glenda.dataset import DevelopmentDataset, inference_contract, make_training_sampler
 from glenda.models import build_model, pretrained_url, set_training_mode
 
 
@@ -61,7 +61,8 @@ def train(args):
                   inference_contract=inference_contract(),
                   transforms=({"none": "resize 224x224; training horizontal flip; ImageNet normalization",
                                "augmented": "training positives: resize, horizontal flip, rotation +/-10 degrees, grayscale p=0.1, blur p=0.1; negatives: historical training transform; validation: deterministic",
-                               "shared_augmentation": "training both classes: resize, horizontal flip, expanded rotation +/-10 degrees, resize, grayscale p=0.1, blur p=0.1; validation: deterministic"}[balance_mode]),
+                               "shared_augmentation": "training both classes: resize, horizontal flip, expanded rotation +/-10 degrees, resize, grayscale p=0.1, blur p=0.1; validation: deterministic",
+                               "shared_source_balanced": "training both classes: resize, horizontal flip, expanded rotation +/-10 degrees, resize, grayscale p=0.1, blur p=0.1; validation: deterministic"}[balance_mode]),
                   balance_mode=balance_mode, training_rows_before_dedup=train_data.original_training_count,
                   training_rows_after_dedup=len(train_data))
     (args.output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
@@ -72,7 +73,7 @@ def train(args):
         config.update(pretrained_weights_url=url, pretrained_weights_sha256=hashlib.sha256(weight_file.read_bytes()).hexdigest())
         (args.output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     generator = torch.Generator().manual_seed(args.seed)
-    sampler = BalancedTrainingSampler(train_data.rows, args.seed) if balance_mode != "none" else None
+    sampler = make_training_sampler(train_data.rows, balance_mode, args.seed)
     if sampler is not None:
         config.update(positive_draws_per_epoch=sampler.positive_draws, negative_draws_per_epoch=sampler.negative_draws)
         (args.output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
@@ -129,7 +130,7 @@ def main():
     p.add_argument("--epochs", type=int, default=10); p.add_argument("--patience", type=int, default=3)
     p.add_argument("--batch-size", type=int, default=16); p.add_argument("--lr", type=float, default=0.0003)
     p.add_argument("--weight-decay", type=float, default=0.0001); p.add_argument("--weighted", action="store_true")
-    p.add_argument("--balance-mode", choices=["none", "augmented", "shared_augmentation"], default="none")
+    p.add_argument("--balance-mode", choices=["none", "augmented", "shared_augmentation", "shared_source_balanced"], default="none")
     p.add_argument("--random-init", action="store_true", help="Untrained backbone for smoke tests only")
     p.add_argument("--weights-cache", type=Path)
     p.add_argument("--inventory", type=Path)

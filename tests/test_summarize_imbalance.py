@@ -51,6 +51,23 @@ class ImbalanceReportTests(unittest.TestCase):
             self.assertIn('-0.1000', report)
             self.assertIn('cannot isolate either change', report)
 
+    def test_report_labels_source_sampling_comparison(self):
+        def verified(_search, _manifest, intermediate):
+            def trial(mode, ap):
+                return {'configuration': {'balance_mode': mode, 'weighted': False},
+                        'mean_ap': ap, 'sample_sd': 0.0,
+                        'folds': [{'best_ap': ap, 'brier': 0.2, 'best_epoch': 1} for _ in range(5)]}
+            result = {'trials': [trial('shared_augmentation', 0.4), trial('shared_source_balanced', 0.6)]}
+            intermediate.with_suffix('.json').write_text(json.dumps(result), encoding='utf-8')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); search = root / 'search'; search.mkdir()
+            with patch.object(module, 'summarize', side_effect=verified):
+                module.run(search, root / 'manifest', root / 'summary.md')
+            report = (root / 'summary.md').read_text(encoding='utf-8')
+            self.assertIn('Shared source-balanced sampling', report)
+            self.assertIn('source-balanced minus frame-uniform', report)
+            self.assertIn('not necessarily independent patients', report)
+
 
 if __name__ == '__main__':
     unittest.main()

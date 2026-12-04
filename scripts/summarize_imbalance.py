@@ -16,20 +16,21 @@ def run(search, manifest, output):
         summarize(search, manifest, intermediate)
         record = json.loads(intermediate.with_suffix('.json').read_text(encoding='utf-8'))
     trials = record['trials']
-    if (len(trials) not in (2, 3) or
-            trials[0]['configuration'].get('balance_mode') != 'none' or
-            trials[0]['configuration'].get('weighted') is not True or
-            trials[1]['configuration'].get('balance_mode') != 'augmented' or
-            trials[1]['configuration'].get('weighted') is not False or
-            (len(trials) == 3 and (trials[2]['configuration'].get('balance_mode') != 'shared_augmentation' or
-                                   trials[2]['configuration'].get('weighted') is not False))):
-        raise ValueError('Expected the weighted baseline, augmented balancing, and optional shared augmentation')
+    modes = [(t['configuration'].get('balance_mode'), t['configuration'].get('weighted')) for t in trials]
+    standard = [('none', True), ('augmented', False)]
+    source_comparison = [('shared_augmentation', False), ('shared_source_balanced', False)]
+    if modes not in (standard, standard + [('shared_augmentation', False)], source_comparison):
+        raise ValueError('Unexpected imbalance-comparison configuration')
+    common = [{k: v for k, v in t['configuration'].items() if k not in {'balance_mode', 'weighted'}} for t in trials]
+    if any(config != common[0] for config in common[1:]):
+        raise ValueError('Compared configurations differ in unexpected settings')
     lines = ['# Development-only imbalance comparison', '',
              'These are adaptively selected results on reused development folds, not independent or clinical performance estimates. '
              'The original holdout was not reevaluated. Unknown patient links and correlated frames remain limitations.', '',
              '| Approach | Fold 0 AP | Fold 1 AP | Fold 2 AP | Fold 3 AP | Fold 4 AP | Mean AP | Sample SD | Mean fold Brier | Best epochs |',
              '|---|---:|---:|---:|---:|---:|---:|---:|---:|---|']
-    names = ('Weighted baseline', 'Positive-only augmentation', 'Shared expanded-canvas augmentation')
+    names = (('Shared frame-uniform sampling', 'Shared source-balanced sampling') if modes == source_comparison else
+             ('Weighted baseline', 'Positive-only augmentation', 'Shared expanded-canvas augmentation'))
     for name, trial in zip(names, trials):
         folds = trial['folds']
         lines.append('| ' + name + ' | ' + ' | '.join(f"{fold['best_ap']:.4f}" for fold in folds) +
@@ -37,10 +38,14 @@ def run(search, manifest, output):
                      f"{mean(fold['brier'] for fold in folds):.4f} | " +
                      ', '.join(str(fold['best_epoch']) for fold in folds) + ' |')
     difference = trials[1]['mean_ap'] - trials[0]['mean_ap']
-    lines.extend(['', f'The descriptive difference in mean fold AP (positive-only augmentation minus baseline) is {difference:+.4f}. '
-                  'The same folds selected the best epochs, so these results are optimistic and do not establish generalization. '
+    comparison = (f'The descriptive difference in mean fold AP (source-balanced minus frame-uniform) is {difference:+.4f}. '
+                  'These arms use the same draw budget and shared augmentation but select negative frames differently. '
+                  'Video IDs are not necessarily independent patients.' if modes == source_comparison else
+                  f'The descriptive difference in mean fold AP (positive-only augmentation minus baseline) is {difference:+.4f}. '
                   'The intervention changes sampling, deduplication, augmentation and loss together, and the number of optimizer steps per epoch differs; '
-                  'the result cannot isolate the effect of any one change. No independent test or clinical improvement is implied.', '',
+                  'the result cannot isolate the effect of any one change.')
+    lines.extend(['', comparison + ' The same folds selected the best epochs, so these results are optimistic and do not establish generalization. '
+                  'No independent test or clinical improvement is implied.', '',
                   'Mean Brier is an unweighted mean of fold scores, combines multiple properties and is not a standalone measure of calibration. '
                   'The accompanying JSON includes configurations, fold histories and aggregate fingerprints; raw predictions and checkpoints stay local.'])
     if len(trials) == 3:

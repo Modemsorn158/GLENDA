@@ -16,6 +16,10 @@ An additional opt-in `balance_mode: shared_augmentation` keeps the same training
 
 For a completed three-arm search, use the same summarizer with that search's directory and a distinct output path; it detects and labels all three arms. It will not combine separate searches or incomplete runs.
 
+The experimental `balance_mode: shared_source_balanced` uses the same shared expanded-canvas transforms and class draw budget as `shared_augmentation`, but allocates negative draws approximately evenly across negative video IDs that remain after exact deduplication. Within an epoch it never draws the same negative frame twice; when a video runs out, its unused share is distributed among videos with remaining frames. Positive sampling is unchanged. It requires the verified inventory's video IDs and unweighted loss, and applies only to training. As duplicate bytes are retained only once, some source representation can be lost during deduplication. Video IDs do not establish independent patients, and choosing a source-balanced distribution may reduce unique frame coverage and increase repetition across epochs. Its usefulness and clinical appropriateness are not established.
+
+`configs/source_sampling_comparison.json` defines a future two-arm development ablation that holds the augmentation and class draw budget fixed while comparing frame-uniform and source-balanced negative selection. Use a fresh search directory and consistent source fingerprints; the existing two-arm run is not this experiment. The comparison summarizer recognizes this pair and explicitly labels it. The [sampling simulation](../reports/imbalance_sampling_analysis.md) motivates this proposal but is not model-performance evidence.
+
 To run the comparison, use the same verified inputs as other searches:
 
 ```powershell

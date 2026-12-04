@@ -7,7 +7,7 @@ from unittest.mock import patch
 import torch
 from PIL import Image
 from torchvision import transforms
-from glenda.dataset import BalancedTrainingSampler, DevelopmentDataset, inference_contract
+from glenda.dataset import BalancedTrainingSampler, DevelopmentDataset, SourceBalancedTrainingSampler, inference_contract
 
 
 class BalancedTrainingTests(unittest.TestCase):
@@ -27,14 +27,17 @@ class BalancedTrainingTests(unittest.TestCase):
             with manifest.open('w', newline='', encoding='utf-8') as f:
                 w = csv.DictWriter(f, fieldnames=rows[0]); w.writeheader(); w.writerows(rows)
             with inventory.open('w', newline='', encoding='utf-8') as f:
-                w = csv.DictWriter(f, fieldnames=['path', 'label', 'sha256']); w.writeheader()
+                w = csv.DictWriter(f, fieldnames=['path', 'label', 'sha256', 'video_id']); w.writeheader()
                 for i, row in enumerate(rows):
-                    w.writerow({'path': row['path'], 'label': row['label'], 'sha256': ('a' if row['path'] in ('n1','n2') else str(i)) * 64})
+                    w.writerow({'path': row['path'], 'label': row['label'], 'sha256': ('a' if row['path'] in ('n1','n2') else str(i)) * 64, 'video_id': 'video-' + row['path']})
             train = DevelopmentDataset(root, manifest, 0, True, 'augmented', inventory)
             validation = DevelopmentDataset(root, manifest, 0, False)
             self.assertEqual([r['path'] for r in train.rows], ['p1', 'p2', 'n1'])
             self.assertEqual([r['path'] for r in validation.rows], ['vn', 'vp'])
             self.assertEqual(train.original_training_count, 4)
+            source_train = DevelopmentDataset(root, manifest, 0, True, 'shared_source_balanced', inventory)
+            self.assertEqual([r['video_id'] for r in source_train.rows if r['label'] == '0'], ['video-n1'])
+            self.assertEqual([r['path'] for r in source_train.rows], ['p1', 'p2', 'n1'])
             with self.assertRaisesRegex(ValueError, 'only allowed'):
                 DevelopmentDataset(root, manifest, 0, False, 'augmented', inventory)
             self.assertEqual(inference_contract()['color'], 'RGB')
@@ -90,3 +93,20 @@ class BalancedTrainingTests(unittest.TestCase):
             self.assertTrue(torch.equal(val_a, val_b))
             with self.assertRaisesRegex(ValueError, 'only allowed'):
                 DevelopmentDataset(root, manifest, 0, False, 'shared_augmentation', inventory)
+
+    def test_source_balancing_respects_capacity_and_never_repeats_negatives_in_epoch(self):
+        from collections import Counter
+        rows = ([{'label': '1'} for _ in range(2)] +
+                [{'label': '0', 'video_id': 'a'} for _ in range(100)] +
+                [{'label': '0', 'video_id': 'b'} for _ in range(100)] +
+                [{'label': '0', 'video_id': 'c'} for _ in range(2)])
+        sampler = SourceBalancedTrainingSampler(rows, 17)
+        indices = list(sampler)
+        self.assertEqual(indices, list(SourceBalancedTrainingSampler(rows, 17)))
+        negatives = [i for i in indices if rows[i]['label'] == '0']
+        counts = Counter(rows[i]['video_id'] for i in negatives)
+        self.assertEqual(len(negatives), 18)
+        self.assertEqual(len(set(negatives)), len(negatives))
+        self.assertEqual(counts, {'a': 8, 'b': 8, 'c': 2})
+        with self.assertRaisesRegex(ValueError, 'video IDs'):
+            SourceBalancedTrainingSampler([{'label': '1'}, {'label': '0'}], 17)

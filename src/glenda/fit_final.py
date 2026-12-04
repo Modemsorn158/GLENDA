@@ -17,7 +17,7 @@ import sklearn
 from torch import nn
 from torch.utils.data import DataLoader
 
-from glenda.dataset import BalancedTrainingSampler, DevelopmentDataset, inference_contract
+from glenda.dataset import DevelopmentDataset, inference_contract, make_training_sampler
 from glenda.models import build_model, pretrained_url, set_training_mode
 from glenda.select_threshold import choose_threshold
 
@@ -86,7 +86,7 @@ def fit(raw: Path, manifest: Path, trial: Path, threshold_file: Path, output: Pa
     base["balance_mode"] = fold_configs[0].get("balance_mode", "none")
     if any(config.get("balance_mode", "none") != base["balance_mode"] for config in fold_configs):
         raise ValueError("Fold balancing configurations differ")
-    if base["balance_mode"] not in {"none", "augmented", "shared_augmentation"} or (base["balance_mode"] != "none" and (base["weighted"] or inventory is None)):
+    if base["balance_mode"] not in {"none", "augmented", "shared_augmentation", "shared_source_balanced"} or (base["balance_mode"] != "none" and (base["weighted"] or inventory is None)):
         raise ValueError("Invalid balance mode or incompatible loss/inventory")
     if any(any(config[key] != base[key] for key in keys) for config in fold_configs):
         raise ValueError("Fold training configurations differ")
@@ -123,7 +123,7 @@ def fit(raw: Path, manifest: Path, trial: Path, threshold_file: Path, output: Pa
                 "cuda_version": torch.version.cuda, "cv_training_source_sha256": search.get("training_source_sha256")}
     (output / "config.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     generator = torch.Generator().manual_seed(base["seed"])
-    sampler = BalancedTrainingSampler(data.rows, base["seed"]) if base["balance_mode"] != "none" else None
+    sampler = make_training_sampler(data.rows, base["balance_mode"], base["seed"])
     metadata.update(training_rows_before_dedup=data.original_training_count, training_rows_after_dedup=len(data))
     if sampler is not None:
         metadata.update(positive_draws_per_epoch=sampler.positive_draws, negative_draws_per_epoch=sampler.negative_draws)

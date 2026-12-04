@@ -43,13 +43,13 @@ class DevelopmentDataset(Dataset):
             raise ValueError("Fold must be between 0 and 4")
         self.root = root.resolve()
         self.transform = preprocessing(training)
-        if balance_mode not in {"none", "augmented", "shared_augmentation"}:
+        if balance_mode not in {"none", "augmented", "shared_augmentation", "shared_source_balanced"}:
             raise ValueError("Unknown balance mode")
         if balance_mode != "none" and not training:
             raise ValueError("Balancing is only allowed on training data")
         self.positive_transform = None
         self.shared_transform = None
-        if balance_mode in {"augmented", "shared_augmentation"}:
+        if balance_mode != "none":
             if inventory is None:
                 raise ValueError("Augmented balancing requires the verified inventory")
             if balance_mode == "augmented":
@@ -88,7 +88,7 @@ class DevelopmentDataset(Dataset):
         self.rows = [r for r in rows if r["partition"] == "development" and
                      (fold is None or ((int(r["cv_fold"]) != fold) if training else (int(r["cv_fold"]) == fold)))]
         self.original_training_count = len(self.rows)
-        if balance_mode in {"augmented", "shared_augmentation"}:
+        if balance_mode != "none":
             with inventory.open(encoding="utf-8", newline="") as handle:
                 inventory_rows = list(csv.DictReader(handle))
             indexed = {r["path"]: r for r in inventory_rows}
@@ -104,6 +104,10 @@ class DevelopmentDataset(Dataset):
                     if digest in seen_hashes:
                         continue
                     seen_hashes.add(digest)
+                    if balance_mode == "shared_source_balanced":
+                        if not entry.get("video_id"):
+                            raise ValueError("Source-balanced sampling requires negative video IDs")
+                        row = {**row, "video_id": entry["video_id"]}
                 filtered.append(row)
             self.rows = filtered
         if not self.rows or {r["label"] for r in self.rows} != {"0", "1"}:
@@ -144,3 +148,43 @@ class BalancedTrainingSampler(Sampler):
         neg = [self.negatives[i] for i in torch.randperm(len(self.negatives), generator=self.generator)[:self.negative_draws].tolist()]
         selected = pos + neg
         return iter([selected[i] for i in torch.randperm(len(selected), generator=self.generator).tolist()])
+
+
+class SourceBalancedTrainingSampler(BalancedTrainingSampler):
+    """Allocate the negative draw budget evenly across available video IDs."""
+
+    def __init__(self, rows, seed):
+        super().__init__(rows, seed)
+        self.sources = {}
+        for i in self.negatives:
+            source = rows[i].get("video_id")
+            if not source:
+                raise ValueError("Source-balanced sampling requires negative video IDs")
+            self.sources.setdefault(source, []).append(i)
+
+    def __iter__(self):
+        pos = self.positives + [self.positives[i] for i in torch.randint(len(self.positives), (self.positive_draws - len(self.positives),), generator=self.generator).tolist()]
+        pools = {name: [indices[i] for i in torch.randperm(len(indices), generator=self.generator).tolist()]
+                 for name, indices in sorted(self.sources.items())}
+        active, negatives = list(pools), []
+        while len(negatives) < self.negative_draws and active:
+            order = torch.randperm(len(active), generator=self.generator).tolist()
+            for i in order:
+                negatives.append(pools[active[i]].pop())
+                if len(negatives) == self.negative_draws:
+                    break
+            active = [source for source in active if pools[source]]
+        if len(negatives) != self.negative_draws:
+            raise RuntimeError("Insufficient negative training rows")
+        selected = pos + negatives
+        return iter([selected[i] for i in torch.randperm(len(selected), generator=self.generator).tolist()])
+
+
+def make_training_sampler(rows, balance_mode, seed):
+    if balance_mode == "none":
+        return None
+    if balance_mode == "shared_source_balanced":
+        return SourceBalancedTrainingSampler(rows, seed)
+    if balance_mode in {"augmented", "shared_augmentation"}:
+        return BalancedTrainingSampler(rows, seed)
+    raise ValueError("Unknown balance mode")
