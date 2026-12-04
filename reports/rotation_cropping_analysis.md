@@ -1,15 +1,15 @@
 # Rotation and possible annotation cropping
 
-Rotating a square image without expanding its canvas can move part of the image outside the frame. To screen the proposed positive-image augmentation, we mathematically rotated the corners of COCO annotation bounding boxes after mapping their source images to the training transform's 224-by-224 square. The screen uses only positive **development** labels; it does not inspect images, validation scores, or the held-out test outcomes. Positive angles represent counterclockwise rotation in image coordinates. This is a geometric warning about bounding rectangles, not evidence that any lesion pixels were actually lost. It does not evaluate horizontal flipping, grayscale, blur, model performance, or clinical acceptability.
+Rotating a square image without expanding its canvas can move part of the image outside the frame. To screen the proposed positive-image augmentation, we mathematically rotated both COCO annotation bounding-box corners and polygon vertices after mapping their source images to the training transform's 224-by-224 square. The screen uses only positive **development** labels; it does not inspect images, validation scores, or the held-out test outcomes. Positive angles represent counterclockwise rotation in image coordinates. It does not evaluate horizontal flipping, grayscale, blur, model performance, or clinical acceptability.
 
-| Rotation | Development images with at least one box extending outside the canvas | Boxes extending outside |
-|---:|---:|---:|
-| -10° | 53 of 298 | 57 of 497 |
-| -5° | 41 of 298 | 44 of 497 |
-| +5° | 36 of 298 | 39 of 497 |
-| +10° | 49 of 298 | 56 of 497 |
+| Rotation | Images with a box extending outside | Boxes extending outside | Images with an annotated polygon vertex outside | Annotations with a vertex outside |
+|---:|---:|---:|---:|---:|
+| -10° | 53 of 298 | 57 of 497 | 43 of 298 | 46 of 497 |
+| -5° | 41 of 298 | 44 of 497 | 34 of 298 | 36 of 497 |
+| +5° | 36 of 298 | 39 of 497 | 27 of 298 | 30 of 497 |
+| +10° | 49 of 298 | 56 of 497 | 38 of 298 | 43 of 497 |
 
-These are fixed-angle scenarios, not the fraction of images affected by the actual random rotation distribution. The annotations and their bounding rectangles may contain background, so a box crossing the edge does not prove loss of a lesion or its diagnostic content. Results also depend on the current resize-then-rotate order. Pixel interpolation and numerical boundary effects are not modeled.
+These are fixed-angle scenarios, not the fraction of images affected by the actual random rotation distribution. Bounding rectangles can include background; a polygon vertex outside the canvas gives more direct geometric evidence that the outlined annotated region extends beyond it, but does not quantify the area lost or establish the effect on diagnosis or model performance. These are calculations, not an inspection of transformed images. Results also depend on the current resize-then-rotate order. Pixel interpolation and numerical boundary effects are not modeled.
 
 The finding supports explicitly studying whether rotation is appropriate, including an augmentation-free or rotation-free control and, if clinically appropriate, a transform that preserves the relevant content. A content-preserving transform must itself be specified and assessed: padding, rescaling and artificial borders can introduce other artifacts. The currently running comparison is unchanged and must be interpreted as a comparison of bundled interventions, not as proof that rotation helps. Any future change needs a new experiment with the same group safeguards and no reuse of the consumed test set.
 

@@ -25,15 +25,16 @@ class RotationScreenTests(unittest.TestCase):
                                   {'path': 'pathology/test.jpg', 'partition': 'test', 'label': '1'}])
             data = {'images': [{'id': i, 'file_name': name, 'width': 100, 'height': 100}
                                for i, name in enumerate(['edge.jpg', 'center.jpg', 'test.jpg'])],
-                    'annotations': [{'image_id': 0, 'bbox': [0, 0, 20, 20]},
-                                    {'image_id': 1, 'bbox': [40, 40, 20, 20]},
-                                    {'image_id': 2, 'bbox': [0, 0, 100, 100]}]}
+                    'annotations': [{'image_id': 0, 'bbox': [0, 0, 20, 20], 'segmentation': [[0, 0, 20, 0, 20, 20, 0, 20]]},
+                                    {'image_id': 1, 'bbox': [40, 40, 20, 20], 'segmentation': [[40, 40, 60, 40, 60, 60, 40, 60]]},
+                                    {'image_id': 2, 'bbox': [0, 0, 100, 100], 'segmentation': [[0, 0, 100, 0, 100, 100, 0, 100]]}]}
             coco.write_text(json.dumps(data), encoding='utf-8')
             module.screen(manifest, coco, result)
             measured = json.loads(result.read_text(encoding='utf-8'))
             self.assertEqual(measured['development_positive_images'], 2)
             self.assertEqual(measured['development_annotation_boxes'], 2)
             self.assertTrue(all(row['affected_images'] == 1 for row in measured['rotations']))
+            self.assertTrue(all(row['polygon_affected_images'] == 1 for row in measured['rotations']))
 
 
 if __name__ == '__main__':

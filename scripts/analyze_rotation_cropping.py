@@ -26,6 +26,7 @@ def screen(manifest, coco, destination):
         radians = math.radians(angle)
         c, s = math.cos(radians), math.sin(radians)
         risky, risky_boxes = set(), 0
+        polygon_risky, risky_polygons = set(), 0
         for item in annotations:
             image = images[item['image_id']]
             x, y, width, height = item['bbox']
@@ -36,8 +37,23 @@ def screen(manifest, coco, destination):
             if any(abs(px) > .5 + 1e-12 or abs(py) > .5 + 1e-12 for px, py in rotated):
                 risky_boxes += 1
                 risky.add(item['image_id'])
+            polygons = item.get('segmentation')
+            if not isinstance(polygons, list) or not polygons:
+                raise ValueError('Polygon annotations are required')
+            outline_points = []
+            for polygon in polygons:
+                if not isinstance(polygon, list) or len(polygon) < 6 or len(polygon) % 2:
+                    raise ValueError('Invalid polygon annotation')
+                outline_points.extend(((polygon[i] / image['width']) - .5,
+                                       (polygon[i + 1] / image['height']) - .5)
+                                      for i in range(0, len(polygon), 2))
+            outline = [(c * px + s * py, -s * px + c * py) for px, py in outline_points]
+            if any(abs(px) > .5 + 1e-12 or abs(py) > .5 + 1e-12 for px, py in outline):
+                risky_polygons += 1
+                polygon_risky.add(item['image_id'])
         results.append({'angle_degrees': angle, 'affected_images': len(risky),
-                        'affected_boxes': risky_boxes})
+                        'affected_boxes': risky_boxes, 'polygon_affected_images': len(polygon_risky),
+                        'polygon_affected_annotations': risky_polygons})
     result = {'manifest_sha256': hashlib.sha256(manifest.read_bytes()).hexdigest(),
               'coco_sha256': hashlib.sha256(coco.read_bytes()).hexdigest(),
               'development_positive_images': len(images),
