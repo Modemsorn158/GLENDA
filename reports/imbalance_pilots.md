@@ -1,0 +1,17 @@
+# One-fold imbalance training pilots
+
+These CPU runs check that the training paths work on development data and provide early descriptive numbers. They use **one previously reused validation fold**, not an independent cohort. The shared-augmentation option was developed after inspecting the positive-only pilot and the rotation geometry screen; this is an adaptive comparison and cannot justify selecting a model or claiming improvement. The original holdout was not reevaluated.
+
+All three runs used the same v2 split, fold 0, seed 42, ImageNet EfficientNet-B0 weights, partial fine-tuning, learning rate 0.0001, batch size 16 and CPU execution. The validation fold contained 60 positive and 2,341 negative frames. The table reports AP after the first epoch for each run; the baseline continued training as part of the separate ongoing five-fold comparison.
+
+| Training approach | Training frame draws in the epoch | Fold 0 AP after epoch 1 |
+|---|---:|---:|
+| Weighted loss, historical transform | 8,647 | 0.5158 |
+| Balanced sampling and positive-only augmentation | 2,856 | 0.6032 |
+| Balanced sampling and shared expanded-canvas augmentation | 2,856 | 0.5058 |
+
+The baseline uses more optimizer steps per epoch. The first contrast also changes loss, exact-negative deduplication, sampling and augmentation together. The two augmentation approaches differ both in which labels receive the transform and in whether rotation expands the canvas. These differences, small positive counts, one fold, image correlations and unknown patient links prevent causal or generalization conclusions. Scores are uncalibrated; no new threshold has been selected.
+
+The positive-only and shared pilots are separate from the predeclared two-arm five-fold comparison, which must be reported only when complete. A new three-arm study would have to use its own consistent source fingerprint and must not mix the pilot checkpoints into its results. The [comparison protocol](../docs/imbalance_experiment.md) and [follow-up plan](../docs/imbalance_ablation_plan.md) describe safeguards and limitations.
+
+The v2 manifest SHA-256 is `5dd806f19796402b87087e4d625c2962cc69fd8ae24ff09e4f223936d5a6c7c2`. SHA-256 values of the local epoch histories, respectively, are `4ceb03a924aede2cb88f2d0292d3a9f6c2a067274130d7f00a8b5f7f4e41dcd5`, `bd687fcb7ef3adaa58927e5d1b185ce65e796b86580102710a707fa2d0aedfd1` and `dc561abfb7f253a81d18597df1dabfabdf160e1d1bedd8a9cd0876842a25dc6d`. The first digest covers all three baseline epochs; only its first row is used above. Image-level predictions and checkpoints remain local.
