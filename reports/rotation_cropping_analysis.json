@@ -9,28 +9,36 @@
       "affected_images": 53,
       "affected_boxes": 57,
       "polygon_affected_images": 43,
-      "polygon_affected_annotations": 46
+      "polygon_affected_annotations": 46,
+      "definitely_outside_annotations_lower_bound": 1,
+      "images_with_all_annotations_definitely_outside_lower_bound": 1
     },
     {
       "angle_degrees": -5,
       "affected_images": 41,
       "affected_boxes": 44,
       "polygon_affected_images": 34,
-      "polygon_affected_annotations": 36
+      "polygon_affected_annotations": 36,
+      "definitely_outside_annotations_lower_bound": 0,
+      "images_with_all_annotations_definitely_outside_lower_bound": 0
     },
     {
       "angle_degrees": 5,
       "affected_images": 36,
       "affected_boxes": 39,
       "polygon_affected_images": 27,
-      "polygon_affected_annotations": 30
+      "polygon_affected_annotations": 30,
+      "definitely_outside_annotations_lower_bound": 0,
+      "images_with_all_annotations_definitely_outside_lower_bound": 0
     },
     {
       "angle_degrees": 10,
       "affected_images": 49,
       "affected_boxes": 56,
       "polygon_affected_images": 38,
-      "polygon_affected_annotations": 43
+      "polygon_affected_annotations": 43,
+      "definitely_outside_annotations_lower_bound": 0,
+      "images_with_all_annotations_definitely_outside_lower_bound": 0
     }
   ],
   "uniform_rotation_grid": {
@@ -57,6 +65,7 @@
       9.5
     ],
     "mean_polygon_affected_image_fraction": 0.09865771812080537,
-    "mean_box_affected_image_fraction": 0.1256711409395973
+    "mean_box_affected_image_fraction": 0.1256711409395973,
+    "image_angle_combinations_all_annotations_outside_lower_bound": 2
   }
 }

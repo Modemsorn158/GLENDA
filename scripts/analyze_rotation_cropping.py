@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import math
+from collections import Counter
 from pathlib import Path
 
 
@@ -21,11 +22,13 @@ def screen(manifest, coco, destination):
     annotations = [item for item in data['annotations'] if item['image_id'] in images]
     if set(images) != {item['image_id'] for item in annotations}:
         raise ValueError('A development image has no annotations')
+    annotations_by_image = Counter(item['image_id'] for item in annotations)
     def at_angle(angle):
         radians = math.radians(angle)
         c, s = math.cos(radians), math.sin(radians)
         risky, risky_boxes = set(), 0
         polygon_risky, risky_polygons = set(), 0
+        fully_outside = Counter()
         for item in annotations:
             image = images[item['image_id']]
             x, y, width, height = item['bbox']
@@ -50,9 +53,17 @@ def screen(manifest, coco, destination):
             if any(abs(px) > .5 + 1e-12 or abs(py) > .5 + 1e-12 for px, py in outline):
                 risky_polygons += 1
                 polygon_risky.add(item['image_id'])
+            # A sufficient (not necessary) condition: every vertex is strictly
+            # outside the same half-plane. Each polygon edge is then outside too.
+            if any(all(sign * point[axis] > .5 + 1e-12 for point in outline)
+                   for axis in (0, 1) for sign in (-1, 1)):
+                fully_outside[item['image_id']] += 1
         return {'angle_degrees': angle, 'affected_images': len(risky),
                 'affected_boxes': risky_boxes, 'polygon_affected_images': len(polygon_risky),
-                'polygon_affected_annotations': risky_polygons}
+                'polygon_affected_annotations': risky_polygons,
+                'definitely_outside_annotations_lower_bound': sum(fully_outside.values()),
+                'images_with_all_annotations_definitely_outside_lower_bound': sum(
+                    fully_outside[image_id] == count for image_id, count in annotations_by_image.items())}
     results = [at_angle(angle) for angle in (-10, -5, 5, 10)]
     grid = [at_angle(-9.5 + i) for i in range(20)]
     result = {'manifest_sha256': hashlib.sha256(manifest.read_bytes()).hexdigest(),
@@ -61,7 +72,9 @@ def screen(manifest, coco, destination):
               'development_annotation_boxes': len(annotations), 'rotations': results,
               'uniform_rotation_grid': {'angles_degrees': [row['angle_degrees'] for row in grid],
                   'mean_polygon_affected_image_fraction': sum(row['polygon_affected_images'] for row in grid) / (len(grid) * len(images)),
-                  'mean_box_affected_image_fraction': sum(row['affected_images'] for row in grid) / (len(grid) * len(images))}}
+                  'mean_box_affected_image_fraction': sum(row['affected_images'] for row in grid) / (len(grid) * len(images)),
+                  'image_angle_combinations_all_annotations_outside_lower_bound': sum(
+                      row['images_with_all_annotations_definitely_outside_lower_bound'] for row in grid)}}
     destination.write_text(json.dumps(result, indent=2), encoding='utf-8')
     print(json.dumps(result, indent=2))
 
