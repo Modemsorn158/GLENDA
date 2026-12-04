@@ -31,6 +31,7 @@ class ImbalanceReportTests(unittest.TestCase):
             self.assertIn('Positive-only augmentation', result)
             self.assertIn('+0.2000', result)
             self.assertIn('not independent', result)
+            self.assertIn('class-correlated artifacts', result)
             self.assertEqual(len(json.loads((root / 'summary.json').read_text())['trials']), 2)
 
     def test_report_accepts_shared_augmentation_as_third_arm(self):
