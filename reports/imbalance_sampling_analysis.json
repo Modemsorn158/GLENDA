@@ -1,0 +1,78 @@
+{
+  "manifest_sha256": "5dd806f19796402b87087e4d625c2962cc69fd8ae24ff09e4f223936d5a6c7c2",
+  "inventory_sha256": "5bf43601df1264cd34548dc0ab65c3a3a98f58be47a864702c31a41286641ca4",
+  "simulations": 100,
+  "epochs": 3,
+  "folds": [
+    {
+      "fold": 0,
+      "training_rows_before_dedup": 8647,
+      "negative_unique_frames": 8085,
+      "negative_videos": 12,
+      "largest_negative_video_frame_share": 0.3063698206555349,
+      "three_epoch_negative_coverage_mean": 0.602938775510204,
+      "three_epoch_negative_coverage_min": 0.5957946815089672,
+      "three_epoch_negative_coverage_max": 0.6087816944959802,
+      "largest_negative_video_draw_share_mean": 0.305718954248366,
+      "source_balanced_coverage_mean": 0.4914792826221398,
+      "source_balanced_largest_video_share_mean": 0.08354964207905384,
+      "negative_videos_seen_min": 12
+    },
+    {
+      "fold": 1,
+      "training_rows_before_dedup": 8259,
+      "negative_unique_frames": 7696,
+      "negative_videos": 13,
+      "largest_negative_video_frame_share": 0.24740124740124741,
+      "three_epoch_negative_coverage_mean": 0.6258056133056134,
+      "three_epoch_negative_coverage_min": 0.6185031185031185,
+      "three_epoch_negative_coverage_max": 0.6325363825363826,
+      "largest_negative_video_draw_share_mean": 0.24835425383542542,
+      "source_balanced_coverage_mean": 0.5229846673596673,
+      "source_balanced_largest_video_share_mean": 0.07987292732062606,
+      "negative_videos_seen_min": 13
+    },
+    {
+      "fold": 2,
+      "training_rows_before_dedup": 9504,
+      "negative_unique_frames": 8942,
+      "negative_videos": 12,
+      "largest_negative_video_frame_share": 0.2770073808991277,
+      "three_epoch_negative_coverage_mean": 0.5603243122343995,
+      "three_epoch_negative_coverage_min": 0.5518899575039141,
+      "three_epoch_negative_coverage_max": 0.5655334377096847,
+      "largest_negative_video_draw_share_mean": 0.2772891378773732,
+      "source_balanced_coverage_mean": 0.4392037575486467,
+      "source_balanced_largest_video_share_mean": 0.08703703703703708,
+      "negative_videos_seen_min": 12
+    },
+    {
+      "fold": 3,
+      "training_rows_before_dedup": 9167,
+      "negative_unique_frames": 8929,
+      "negative_videos": 11,
+      "largest_negative_video_frame_share": 0.2774106842871542,
+      "three_epoch_negative_coverage_mean": 0.5610023518871096,
+      "three_epoch_negative_coverage_min": 0.5540374062045021,
+      "three_epoch_negative_coverage_max": 0.5675887557397244,
+      "largest_negative_video_draw_share_mean": 0.27809835045129166,
+      "source_balanced_coverage_mean": 0.4448314480904915,
+      "source_balanced_largest_video_share_mean": 0.09663865546218486,
+      "negative_videos_seen_min": 11
+    },
+    {
+      "fold": 4,
+      "training_rows_before_dedup": 8615,
+      "negative_unique_frames": 8052,
+      "negative_videos": 12,
+      "largest_negative_video_frame_share": 0.307625434674615,
+      "three_epoch_negative_coverage_mean": 0.6058159463487331,
+      "three_epoch_negative_coverage_min": 0.5989816194734228,
+      "three_epoch_negative_coverage_max": 0.6118976651763537,
+      "largest_negative_video_draw_share_mean": 0.3072586393925306,
+      "source_balanced_coverage_mean": 0.49363015399900656,
+      "source_balanced_largest_video_share_mean": 0.08693630869363085,
+      "negative_videos_seen_min": 12
+    }
+  ]
+}
